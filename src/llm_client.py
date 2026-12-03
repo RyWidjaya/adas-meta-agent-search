@@ -70,6 +70,27 @@ class OpenAIClient:
         )
 
 
+class GroqClient(OpenAIClient):
+    """Use Groq's free tier through its OpenAI-compatible Responses API.
+
+    Only connection settings differ; the agents still call the same
+    ``complete`` method and the evaluator records the actual model ID.
+    """
+
+    def __init__(self, model: str | None = None):
+        load_dotenv(_ENV_FILE)
+        api_key = os.getenv("GROQ_API_KEY")
+        if not api_key:
+            raise ValueError("Set GROQ_API_KEY in .env to use the Groq provider")
+        self.model = model or os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+        self._client = OpenAI(
+            api_key=api_key,
+            base_url="https://api.groq.com/openai/v1",
+            timeout=45.0,
+            max_retries=2,
+        )
+
+
 class MockLLMClient:
     """Return scripted text for local workflow checks; never use for benchmark scores."""
 

@@ -117,19 +117,21 @@ def save_live_result(result: dict[str, Any], path: Path) -> None:
 def main() -> None:
     """Run all three baselines on a small, fixed GSM8K validation sample."""
     from evals.datasets import load_gsm8k_samples
-    from src.llm_client import OpenAIClient
+    from src.llm_client import GroqClient, OpenAIClient
     from src.seeds import ChainOfThoughtAgent, SelfConsistencyAgent, SelfRefineAgent
 
     parser = argparse.ArgumentParser(description="Run live GSM8K seed baselines")
     parser.add_argument("--examples", type=int, default=5)
+    parser.add_argument("--provider", choices=("openai", "groq"), default="openai")
     args = parser.parse_args()
 
+    client_class = GroqClient if args.provider == "groq" else OpenAIClient
     validation, _ = load_gsm8k_samples(validation_size=args.examples, test_size=1)
     for agent_class in (ChainOfThoughtAgent, SelfConsistencyAgent, SelfRefineAgent):
         result = evaluate_agent(
-            agent_class, validation, OpenAIClient(), split_name="validation"
+            agent_class, validation, client_class(), split_name="validation"
         )
-        path = Path("results") / f"validation_{agent_class.__name__}.json"
+        path = Path("results") / f"validation_{args.provider}_{agent_class.__name__}.json"
         save_live_result(result, path)
         print(f"{agent_class.__name__}: {result['correct']}/{result['examples']} correct; "
               f"{result['llm_calls']} model calls; saved to {path}")

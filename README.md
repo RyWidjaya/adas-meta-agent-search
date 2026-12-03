@@ -8,7 +8,7 @@ Does an automatically discovered agent workflow improve answer accuracy enough t
 
 ## Current state
 
-The GSM8K loader, numeric grader, OpenAI client, three seed agents, and baseline evaluator are implemented. Their data flow has been checked with scripted mock responses. Live baseline scores have not been collected because the configured OpenAI account currently has no API credits. Candidate execution and meta-agent search remain skeletons.
+The GSM8K loader, numeric grader, OpenAI and Groq clients, three seed agents, and baseline evaluator are implemented. Their data flow has been checked with scripted mock responses. Live baseline scores have not been collected yet. Candidate execution and meta-agent search remain skeletons.
 
 ## How the system fits together
 
@@ -52,9 +52,9 @@ This is a small-scale study of the ADAS method, not a reproduction of the paper'
 
 ## Setup
 
-Create a virtual environment, install `requirements.txt`, and run Python from this repository's root. Copy `.env.example` to `.env`, set your own OpenAI API key, and keep `.env` out of Git. The model name is configurable through `OPENAI_MODEL` so experiment runs can record exactly which model was used.
+Create a virtual environment, install `requirements.txt`, and run Python from this repository's root. Copy `.env.example` to `.env`, set your own provider API key, and keep `.env` out of Git. Choose the provider with `--provider`; the model names are configurable through `OPENAI_MODEL` and `GROQ_MODEL`. Results record the actual model ID, so comparisons should use the same model for every agent.
 
-Once the API account has credits, run `python -m evals.run_baselines --examples 1` for a live smoke run, then raise `--examples` for the validation experiment. This command makes paid model calls and writes per-agent JSON files under `results/`. The scripted mock is only for checking control flow and cannot produce benchmark scores.
+For a free live smoke run, [create your own Groq API key](https://console.groq.com/keys), put it after `GROQ_API_KEY=` in `.env`, and run `python -m evals.run_baselines --provider groq --examples 1`. Groq has a free tier with rate limits; this route uses its hosted OpenAI open-weight `openai/gpt-oss-20b` model, not OpenAI's paid API. Raise `--examples` only after the one-question run succeeds. To use OpenAI later, run `python -m evals.run_baselines --provider openai --examples 1` with an OpenAI account that has API credits. Live runs write per-agent JSON files under `results/`; the scripted mock is only for checking control flow and cannot produce benchmark scores.
 
 ## Reference
 
