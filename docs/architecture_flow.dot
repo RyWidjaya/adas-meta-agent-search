@@ -1,0 +1,29 @@
+digraph ADAS {
+  graph [rankdir=TB, bgcolor="white", pad="0.25", nodesep="0.45", ranksep="0.55", splines=polyline, fontname="Arial"];
+  node [shape=box, style="rounded,filled", fillcolor="#F4F7FB", color="#314A67", penwidth=1.2, fontname="Arial", fontsize=15, margin="0.20,0.13"];
+  edge [color="#49627E", arrowsize=0.75, fontname="Arial", fontsize=11];
+
+  seeds [label="src/seeds.py"];
+  archive [label="results/archive.json", fillcolor="#E5F3EA"];
+  search [label="src/search.py", fillcolor="#EAF0FA"];
+  runner [label="src/candidate_runner.py"];
+  grader [label="evals/grader.py"];
+  analysis [label="analysis/"];
+  datasets [label="evals/datasets.py", fillcolor="#FFF5E8"];
+  client [label="src/llm_client.py", fillcolor="#FFF5E8"];
+
+  seeds -> runner [label="baseline code"];
+  archive -> search [label="past designs + results"];
+  search -> runner [label="new candidate code"];
+  runner -> grader [label="answers"];
+  grader -> archive [label="scores"];
+  archive -> analysis [label="saved results"];
+
+  datasets -> runner [style=dashed, label="questions", constraint=false];
+  datasets -> grader [style=dashed, label="reference answers", constraint=false];
+  client -> search [style=dashed, label="model calls", constraint=false];
+  client -> runner [style=dashed, label="model calls", constraint=false];
+
+  {rank=same; seeds; datasets; client;}
+  {rank=same; archive; analysis;}
+}

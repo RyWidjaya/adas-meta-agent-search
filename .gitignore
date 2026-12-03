@@ -5,3 +5,5 @@ __pycache__/
 .ipynb_checkpoints/
 results/*
 !results/.gitkeep
+docs/architecture_guide_page_*.png
+docs/minimal.pdf

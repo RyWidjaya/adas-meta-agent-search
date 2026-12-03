@@ -14,19 +14,17 @@ The GSM8K dataset loader and numeric grading utilities are in place. The remaini
 
 ADAS has three conceptual parts: a **search space** of possible agent workflows, a **search algorithm** that proposes workflows, and an **evaluator** that measures them. In this implementation, a candidate workflow is a Python `forward(task)` function that can call an LLM through a shared interface.
 
-```mermaid
-flowchart TD
-    Seeds["Baseline agents"] --> Archive["Archive: designs and results"]
-    Archive --> Search["Meta-agent proposes code"]
-    Search --> Runner["Sandbox runs candidate"]
-    Runner --> Grader["Grade answers and record cost"]
-    Grader --> Archive
-    Archive --> Analysis["Analyse results"]
-```
+![ADAS data flow with repository file names](docs/architecture_flow.svg)
+
+Solid arrows show the main experiment flow. Dashed arrows show the fixed dataset and shared LLM client supporting that flow. The editable diagram source is in `docs/architecture_flow.dot`.
 
 The baseline agents in `src/seeds.py` are evaluated first and initialize the archive. On each iteration, `src/search.py` reads that archive and asks the meta-agent LLM to propose a new workflow. `src/candidate_runner.py` runs the proposal on fixed questions from `evals/datasets.py`; `evals/grader.py` compares its answers with the hidden references. The archive stores the candidate code, score, cost, and errors for future iterations. `src/llm_client.py` supplies model calls to both the meta-agent and solving agents.
 
 The archive supplies examples and feedback in the meta-agent's prompt; it does not train the model's weights. The search space is broader than the archive: it consists of all agent workflows allowed by the `forward(task)` contract and available tools.
+
+For a detailed walkthrough of the architecture and the distinction between these concepts, see [the architecture guide](docs/architecture_guide.pdf).
+
+To regenerate the guide, install `requirements-docs.txt`, then run `dot -Tsvg docs/architecture_flow.dot -o docs/architecture_flow.svg`, `dot -Tpng -Gdpi=160 docs/architecture_flow.dot -o docs/architecture_flow.png`, and `python docs/build_architecture_pdf.py`.
 
 ## Repository map
 
