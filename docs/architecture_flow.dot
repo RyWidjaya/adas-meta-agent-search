@@ -1,29 +1,101 @@
 digraph ADAS {
-  graph [rankdir=TB, bgcolor="white", pad="0.25", nodesep="0.45", ranksep="0.55", splines=polyline, fontname="Arial"];
-  node [shape=box, style="rounded,filled", fillcolor="#F4F7FB", color="#314A67", penwidth=1.2, fontname="Arial", fontsize=15, margin="0.20,0.13"];
-  edge [color="#49627E", arrowsize=0.75, fontname="Arial", fontsize=11];
+  graph [rankdir=TB, bgcolor="white", pad="0.4", nodesep="0.6", ranksep="0.5",
+         splines=ortho, newrank=true, fontname="Arial"];
+  node  [shape=box, style="rounded,filled", fillcolor="#F4F7FB", color="#5F5E5A", penwidth=1.2,
+         fontname="Arial", fontsize=14, margin="0.25,0.14", width=2.3, height=0.7];
+  edge  [color="#49627E", arrowsize=0.8, penwidth=1.2, dir=none];
 
-  seeds [label="src/seeds.py"];
-  archive [label="results/archive.json", fillcolor="#E5F3EA"];
-  search [label="src/search.py", fillcolor="#EAF0FA"];
-  runner [label="src/candidate_runner.py"];
-  grader [label="evals/grader.py"];
-  analysis [label="analysis/"];
-  datasets [label="evals/datasets.py", fillcolor="#FFF5E8"];
-  client [label="src/llm_client.py", fillcolor="#FFF5E8"];
+  // ---- inputs / outputs (gray) ----
+  seeds    [label=<<B>Seed designs</B><BR/><FONT POINT-SIZE="11">src/seeds.py</FONT>>, group=c1];
+  datasets [label=<<B>Eval datasets</B><BR/><FONT POINT-SIZE="11">evals/datasets.py</FONT>>];
+  client   [label=<<B>LLM client</B><BR/><FONT POINT-SIZE="11">src/llm_client.py</FONT>>, group=c3];
+  analysis [label=<<B>Analysis</B><BR/><FONT POINT-SIZE="11">analysis/</FONT>>, group=c0];
 
-  seeds -> runner [label="baseline code"];
-  archive -> search [label="past designs + results"];
-  search -> runner [label="new candidate code"];
-  runner -> grader [label="answers"];
-  grader -> archive [label="scores"];
-  archive -> analysis [label="saved results"];
+  // ---- search loop (teal) ----
+  subgraph cluster_loop {
+    label=<<B>Evaluation and search loop</B>>; labeljust=l; labelloc=t;
+    style="dashed,rounded"; color="#8A9AAB"; penwidth=1; fontname="Arial"; fontsize=13; margin=24;
+    node [fillcolor="#E1F5EE", color="#0F6E56"];
 
-  datasets -> runner [style=dashed, label="questions", constraint=false];
-  datasets -> grader [style=dashed, label="reference answers", constraint=false];
-  client -> search [style=dashed, label="model calls", constraint=false];
-  client -> runner [style=dashed, label="model calls", constraint=false];
+    runner  [label=<<B>Run agent</B><BR/><FONT POINT-SIZE="11">evals/run_baselines.py</FONT><BR/><FONT POINT-SIZE="11">src/candidate_runner.py</FONT>>, group=c1];
+    grader  [label=<<B>Grader</B><BR/><FONT POINT-SIZE="11">evals/grader.py</FONT>>, group=c0];
+    search  [label=<<B>Design search</B><BR/><FONT POINT-SIZE="11">src/search.py</FONT>>, group=c1];
+    archive [label=<<B>Results archive</B><BR/><FONT POINT-SIZE="11">results/archive.json</FONT>>, group=c0];
 
-  {rank=same; seeds; datasets; client;}
-  {rank=same; archive; analysis;}
+    node [shape=plaintext, style="", fillcolor="white", color="white", fontsize=11, width=0, height=0, margin="0.06,0.03", fontcolor="#33475B"];
+    l_answers [label="answers"];
+    l_scores  [label="scores", group=c0];
+    l_history [label="design history"];
+    l_new     [label="new candidates", group=c1];
+  }
+
+  // ---- edge labels (outside loop) ----
+  node [shape=plaintext, style="", fillcolor="white", color="white", fontsize=11, width=0, height=0, margin="0.06,0.03", fontcolor="#33475B"];
+  l_base   [label="baseline code", group=c1];
+  l_quest  [label="questions"];
+  l_ref    [label="reference answers", group=c0];
+  l_model1 [label="model calls"];
+  l_model2 [label="model calls", group=c3];
+  l_saved  [label="saved results", group=c0];
+
+  j [shape=circle, label="", width=0.09, height=0.09, fixedsize=true, style=filled, fillcolor="#49627E", color="#49627E", margin=0, group=c1];
+
+  // ---- ranks ----
+  {rank=same; datasets; seeds;}
+  {rank=same; l_base;}
+  {rank=same; l_ref; l_quest; j;}
+  l_ref -> l_quest [style=invis];
+  {rank=same; grader; l_answers; runner; l_model1; client;}
+  {rank=same; l_scores; l_new;}
+  {rank=same; archive; l_history; search; l_model2;}
+
+  datasets -> seeds [style=invis];
+
+  // inputs -> loop
+  seeds:s    -> l_base   [weight=8];
+  l_base     -> j        [weight=8];
+  datasets:s -> l_quest;
+  l_quest    -> j;
+  j          -> runner:n [dir=forward, weight=8];
+  datasets:s -> l_ref;
+  l_ref      -> grader:n [dir=forward, weight=8];
+
+  // grader <- runner (answers), runner <- client (model calls)
+  grader    -> l_answers [dir=back];
+  l_answers -> runner;
+  runner    -> l_model1  [dir=back];
+  l_model1  -> client;
+
+  // grader -> archive (scores)
+  grader:s -> l_scores  [weight=8];
+  l_scores -> archive:n [dir=forward, weight=8];
+
+  // archive -> search (design history)
+  archive   -> l_history;
+  l_history -> search [dir=forward];
+
+  // search -> runner (new candidates)
+  runner:s -> l_new  [dir=back, weight=8];
+  l_new    -> search:n [weight=8];
+
+  // client -> search (dashed)
+  client:s -> l_model2 [style=dashed, weight=8];
+  search   -> l_model2 [style=dashed, dir=back];
+
+  // archive -> analysis
+  archive:s -> l_saved   [weight=8];
+  l_saved   -> analysis:n [dir=forward, weight=8];
+
+  // ---- legend ----
+  legend [shape=plain, style="", group=c2, label=<
+    <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="6" CELLPADDING="0">
+      <TR><TD WIDTH="16" HEIGHT="12" BGCOLOR="#F4F7FB" STYLE="rounded" BORDER="1" COLOR="#5F5E5A"> </TD>
+          <TD ALIGN="LEFT"><FONT POINT-SIZE="11" COLOR="#33475B">Inputs and outputs</FONT></TD></TR>
+      <TR><TD WIDTH="16" HEIGHT="12" BGCOLOR="#E1F5EE" STYLE="rounded" BORDER="1" COLOR="#0F6E56"> </TD>
+          <TD ALIGN="LEFT"><FONT POINT-SIZE="11" COLOR="#33475B">Loop components</FONT></TD></TR>
+      <TR><TD><FONT POINT-SIZE="11" COLOR="#49627E">- - -</FONT></TD>
+          <TD ALIGN="LEFT"><FONT POINT-SIZE="11" COLOR="#33475B">Shared service</FONT></TD></TR>
+    </TABLE>>];
+  {rank=same; analysis; legend;}
+  analysis -> legend [style=invis];
 }

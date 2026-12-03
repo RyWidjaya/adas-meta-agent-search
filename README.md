@@ -16,7 +16,7 @@ ADAS has three conceptual parts: a **search space** of possible agent workflows,
 
 ![ADAS data flow with repository file names](docs/architecture_flow.svg)
 
-Solid arrows show the main experiment flow. Dashed arrows show the fixed dataset and shared LLM client supporting that flow. The editable diagram source is in `docs/architecture_flow.dot`.
+The teal boxes show the evaluation and search loop. The run-agent box names both execution paths: `evals/run_baselines.py` for hand-written seeds and `src/candidate_runner.py` for generated code. The dashed arrow shows the LLM client also serving the design search. The editable diagram source is in `docs/architecture_flow.dot`.
 
 The baseline agents in `src/seeds.py` are evaluated first and initialize the archive. On each iteration, `src/search.py` reads that archive and asks the meta-agent LLM to propose a new workflow. `src/candidate_runner.py` runs the proposal on fixed questions from `evals/datasets.py`; `evals/grader.py` compares its answers with the hidden references. The archive stores the candidate code, score, cost, and errors for future iterations. `src/llm_client.py` supplies model calls to both the meta-agent and solving agents.
 

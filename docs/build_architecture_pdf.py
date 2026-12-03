@@ -75,14 +75,14 @@ def build():
     story += [
         p("ADAS Meta-Agent Search: architecture and design", "GuideTitle"),
         p("A file-level map of the planned small-scale reimplementation", "GuideSubtitle"),
-        Spacer(1, 7 * mm),
+        Spacer(1, 3 * mm),
     ]
     diagram = Image(str(HERE / "architecture_flow.png"))
     image_width, image_height = diagram.imageWidth, diagram.imageHeight
-    diagram.drawWidth = 175 * mm
+    diagram.drawWidth = 205 * mm
     diagram.drawHeight = image_height * diagram.drawWidth / image_width
-    story += [diagram, Spacer(1, 3 * mm)]
-    story += [p("<b>Read the loop:</b> evaluate seed agents, store their results, propose a new design from the archive, run and grade it, then update the archive. Dashed arrows supply dataset examples and model calls. The arrows show data flow; <b>src/search.py</b> coordinates the steps and persists results.", "GuideSmall")]
+    story += [diagram, Spacer(1, 1 * mm)]
+    story += [p("<b>Read the loop:</b> evaluate seed agents, store their results, propose a new design from the archive, run and grade it, then update the archive. The run-agent box includes the baseline evaluator and the planned generated-code runner. The dashed arrow shows the LLM client also serving design search; <b>src/search.py</b> coordinates archive updates.", "GuideSmall")]
 
     # Page 2: teach the core concepts using the user's three-part intuition.
     story += [PageBreak(), section("1. Start from the three-part ADAS model")]
@@ -112,6 +112,7 @@ def build():
         ["src/candidate_runner.py", "Execute generated code in a separate bounded process and capture failures."],
         ["evals/datasets.py", "Choose fixed validation and held-out question samples."],
         ["evals/grader.py", "Extract a candidate's final answer and compare it with the reference."],
+        ["evals/run_baselines.py", "Run the hand-written seeds on identical questions and record per-question outcomes."],
         ["results/", "Store candidate source, per-question outcomes, scores, usage, and errors."],
         ["analysis/", "Read saved results to compare accuracy, LLM calls, tokens, and failure modes."],
     ], [58 * mm, 187 * mm])]
