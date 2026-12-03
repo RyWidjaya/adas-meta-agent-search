@@ -1,6 +1,10 @@
 """Load fixed, disjoint GSM8K samples for search and final evaluation."""
 
 from datasets import load_dataset
+from pathlib import Path
+
+
+_CACHE_DIR = Path(__file__).resolve().parents[1] / ".cache"
 
 
 def load_gsm8k_samples(validation_size: int = 40, test_size: int = 50, seed: int = 42):
@@ -9,8 +13,9 @@ def load_gsm8k_samples(validation_size: int = 40, test_size: int = 50, seed: int
     GSM8K publishes train and test splits. We take validation examples from
     train and leave the published test split untouched during search.
     """
-    train = load_dataset("openai/gsm8k", "main", split="train")
-    test = load_dataset("openai/gsm8k", "main", split="test")
+    dataset = load_dataset("openai/gsm8k", "main", cache_dir=str(_CACHE_DIR))
+    train = dataset["train"]
+    test = dataset["test"]
     if not 1 <= validation_size <= len(train):
         raise ValueError("validation_size must fit the GSM8K train split")
     if not 1 <= test_size <= len(test):

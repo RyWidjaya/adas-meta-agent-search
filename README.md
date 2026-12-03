@@ -8,7 +8,7 @@ Does an automatically discovered agent workflow improve answer accuracy enough t
 
 ## Current state
 
-The GSM8K dataset loader and numeric grading utilities are in place. The remaining modules are skeletons to be implemented during the project.
+The GSM8K loader, numeric grader, OpenAI client, three seed agents, and baseline evaluator are implemented. Their data flow has been checked with scripted mock responses. Live baseline scores have not been collected because the configured OpenAI account currently has no API credits. Candidate execution and meta-agent search remain skeletons.
 
 ## How the system fits together
 
@@ -36,6 +36,7 @@ To regenerate the guide, install `requirements-docs.txt`, then run `dot -Tsvg do
 | `src/search.py` | Coordinate proposal, evaluation, and archive updates. |
 | `evals/datasets.py` | Load fixed validation and held-out question samples. |
 | `evals/grader.py` | Extract and compare numeric GSM8K answers. |
+| `evals/run_baselines.py` | Run each baseline on the same questions and record per-question scores and model usage. |
 | `results/` | Saved candidates, per-question outcomes, and metrics. |
 | `analysis/` | Scripts or notebooks that read saved results. |
 
@@ -51,7 +52,9 @@ This is a small-scale study of the ADAS method, not a reproduction of the paper'
 
 ## Setup
 
-Create a virtual environment, install `requirements.txt`, and run Python from this repository's root.
+Create a virtual environment, install `requirements.txt`, and run Python from this repository's root. Copy `.env.example` to `.env`, set your own OpenAI API key, and keep `.env` out of Git. The model name is configurable through `OPENAI_MODEL` so experiment runs can record exactly which model was used.
+
+Once the API account has credits, run `python -m evals.run_baselines --examples 1` for a live smoke run, then raise `--examples` for the validation experiment. This command makes paid model calls and writes per-agent JSON files under `results/`. The scripted mock is only for checking control flow and cannot produce benchmark scores.
 
 ## Reference
 

@@ -122,7 +122,7 @@ def build():
         p("<b>Execution boundary:</b> generated Python can fail or hang. Candidate execution must enforce limits and report failure to the search loop. A timeout around in-process exec is not a security sandbox."),
         p("<b>Research scope:</b> the planned GSM8K search and optional MBPP transfer are a small-scale study of ADAS, not a reproduction of the paper's reported MGSM experiments or scores."),
     ]
-    story += [Spacer(1, 2 * mm), p("<b>Implementation status:</b> this PDF documents the intended design. The dataset loader and numeric grader exist; the LLM client, seeds, runner, and search loop are still skeletons.", "GuideSmall")]
+    story += [Spacer(1, 2 * mm), p("<b>Implementation status:</b> this PDF documents the intended design. The dataset loader, numeric grader, LLM client, seed agents, and baseline evaluator exist. Candidate execution and search are still skeletons; live scores have not yet been collected.", "GuideSmall")]
 
     doc.build(story, onFirstPage=footer, onLaterPages=footer)
     print(OUTPUT)
