@@ -13,6 +13,7 @@ from openai import OpenAI
 _ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 
 
+# @dataclass reduces need for __init__ when creating classes
 @dataclass(frozen=True)
 class LLMResponse:
     """One standard result for a model call, whichever provider made it.
@@ -30,14 +31,9 @@ class LLMResponse:
     model: str
 
 
+# For documentation and static type checkers; this does not make an API call.
 class LLMClient(Protocol):
-    """Describe the method an agent expects from any LLM provider.
-
-    This is an interface, not an API call or an agent. A class can be used as
-    an LLMClient if it has a compatible ``complete`` method; it does not need
-    to inherit from this Protocol. That lets seeds and search use OpenAI,
-    Groq, or a mock without changing their own code.
-    """
+    """Describe the method an agent expects from any LLM provider."""
 
     def complete(
         self,
