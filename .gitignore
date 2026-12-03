@@ -8,3 +8,5 @@ results/*
 !results/.gitkeep
 docs/architecture_guide_page_*.png
 docs/minimal.pdf
+docs/focused_project_plan.md
+docs/focused_project_plan.pdf

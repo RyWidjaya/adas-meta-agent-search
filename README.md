@@ -8,7 +8,7 @@ Does an automatically discovered agent workflow improve answer accuracy enough t
 
 ## Current state
 
-The GSM8K loader, numeric grader, OpenAI and Groq clients, three seed agents, and baseline evaluator are implemented. Their data flow has been checked with scripted mock responses. Live baseline scores have not been collected yet. Candidate execution and meta-agent search remain skeletons.
+The GSM8K loader, numeric grader, OpenAI and Groq clients, three seed agents, and baseline evaluator are implemented. Their data flow has been checked with scripted mock responses and a live one-question Groq smoke run. Full baseline scores have not been collected yet. Candidate execution and meta-agent search remain skeletons.
 
 ## How the system fits together
 
@@ -24,7 +24,7 @@ The archive supplies examples and feedback in the meta-agent's prompt; it does n
 
 For a detailed walkthrough of the architecture and the distinction between these concepts, see [the architecture guide](docs/architecture_guide.pdf).
 
-To regenerate the guide, install `requirements-docs.txt`, then run `dot -Tsvg docs/architecture_flow.dot -o docs/architecture_flow.svg`, `dot -Tpng -Gdpi=160 docs/architecture_flow.dot -o docs/architecture_flow.png`, and `python docs/build_architecture_pdf.py`.
+The diagram source is `docs/architecture_flow.dot`. Its SVG and PNG can be regenerated with Graphviz using `dot -Tsvg docs/architecture_flow.dot -o docs/architecture_flow.svg` and `dot -Tpng -Gdpi=160 docs/architecture_flow.dot -o docs/architecture_flow.png`.
 
 ## Repository map
 
@@ -52,7 +52,7 @@ This is a small-scale study of the ADAS method, not a reproduction of the paper'
 
 ## Setup
 
-Create a virtual environment, install `requirements.txt`, and run Python from this repository's root. Copy `.env.example` to `.env`, set your own provider API key, and keep `.env` out of Git. Choose the provider with `--provider`; the model names are configurable through `OPENAI_MODEL` and `GROQ_MODEL`. Results record the actual model ID, so comparisons should use the same model for every agent.
+Create a virtual environment, install `requirements.txt`, and run Python from this repository's root. Create a local `.env` file with `GROQ_API_KEY` (and optionally `GROQ_MODEL`) or `OPENAI_API_KEY` (and optionally `OPENAI_MODEL`). Keep `.env` out of Git. Choose the provider with `--provider`; results record the actual model ID, so comparisons should use the same model for every agent.
 
 For a free live smoke run, [create your own Groq API key](https://console.groq.com/keys), put it after `GROQ_API_KEY=` in `.env`, and run `python -m evals.run_baselines --provider groq --examples 1`. Groq has a free tier with rate limits; this route uses its hosted OpenAI open-weight `openai/gpt-oss-20b` model, not OpenAI's paid API. Raise `--examples` only after the one-question run succeeds. To use OpenAI later, run `python -m evals.run_baselines --provider openai --examples 1` with an OpenAI account that has API credits. Live runs write per-agent JSON files under `results/`; the scripted mock is only for checking control flow and cannot produce benchmark scores.
 
