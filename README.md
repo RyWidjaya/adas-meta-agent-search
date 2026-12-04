@@ -8,7 +8,7 @@ Does an automatically discovered agent workflow improve answer accuracy enough t
 
 ## Current state
 
-The GSM8K loader, numeric grader, OpenAI and Groq clients, three seed agents, and baseline evaluator are implemented. Their data flow has been checked with scripted mock responses and a live one-question Groq smoke run. Full baseline scores have not been collected yet. Candidate execution and meta-agent search remain skeletons.
+The GSM8K loader, numeric grader, OpenAI and Groq clients, three seed agents, baseline evaluator, and seed archive initializer are implemented. Their data flow has been checked with scripted mock responses and a live one-question Groq smoke run. The three smoke results can be saved in a local archive, but full baseline scores have not been collected yet. Candidate execution and meta-agent search remain skeletons.
 
 ## How the system fits together
 
@@ -32,11 +32,13 @@ The diagram source is `docs/architecture_flow.dot`. Its SVG and PNG can be regen
 | --- | --- |
 | `src/llm_client.py` | One model-call interface and usage accounting for every agent. |
 | `src/seeds.py` | Human-designed baseline workflows and archive starting points. |
+| `src/archive.py` | Load and save the list of agent designs and evaluations. |
 | `src/candidate_runner.py` | Run generated code with time and resource limits; capture errors. |
 | `src/search.py` | Coordinate proposal, evaluation, and archive updates. |
 | `evals/datasets.py` | Load fixed validation and held-out question samples. |
 | `evals/grader.py` | Extract and compare numeric GSM8K answers. |
 | `evals/run_baselines.py` | Run each baseline on the same questions and record per-question scores and model usage. |
+| `scripts/init_seed_archive.py` | Combine saved seed results into the initial local archive. |
 | `results/` | Saved candidates, per-question outcomes, and metrics. |
 | `analysis/` | Scripts or notebooks that read saved results. |
 
@@ -55,6 +57,8 @@ This is a small-scale study of the ADAS method, not a reproduction of the paper'
 Create a virtual environment, install `requirements.txt`, and run Python from this repository's root. Create a local `.env` file with `GROQ_API_KEY` (and optionally `GROQ_MODEL`) or `OPENAI_API_KEY` (and optionally `OPENAI_MODEL`). Keep `.env` out of Git. Choose the provider with `--provider`; results record the actual model ID, so comparisons should use the same model for every agent.
 
 For a free live smoke run, [create your own Groq API key](https://console.groq.com/keys), put it after `GROQ_API_KEY=` in `.env`, and run `python -m evals.run_baselines --provider groq --examples 1`. Groq has a free tier with rate limits; this route uses its hosted OpenAI open-weight `openai/gpt-oss-20b` model, not OpenAI's paid API. Raise `--examples` only after the one-question run succeeds. To use OpenAI later, run `python -m evals.run_baselines --provider openai --examples 1` with an OpenAI account that has API credits. Live runs write per-agent JSON files under `results/`; the scripted mock is only for checking control flow and cannot produce benchmark scores.
+
+After the three Groq seed result files exist, run `python -m scripts.init_seed_archive` to save their designs and provisional smoke evaluations to `results/archive.json`. The initializer reads saved results and makes no new model calls. Both the baseline result files and archive are local experiment artifacts ignored by Git.
 
 ## Reference
 
