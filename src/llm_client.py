@@ -16,12 +16,14 @@ _ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
 # @dataclass reduces need for __init__ when creating classes
 @dataclass(frozen=True)
 class LLMResponse:
-    """One standard result for a model call, whichever provider made it.
+    """
+    One standard result for a model call, whichever provider made it.
 
     Agents read ``text`` to continue their workflow. The evaluator reads the
     other fields to measure cost and speed. ``@dataclass`` creates the usual
-    initializer for these fields; ``frozen=True`` keeps a recorded result from
-    being changed after the call. Token counts can be None if unavailable.
+    initializer for these fields without a handwritten ``__init__``.
+    ``frozen=True`` keeps a recorded result from being changed after the call.
+    Token counts can be None if unavailable.
     """
 
     text: str
@@ -72,10 +74,12 @@ class OpenAIClient:
             max_output_tokens=max_output_tokens,
             store=False,
         )
+
         elapsed = perf_counter() - started
         if response.status != "completed" or not response.output_text.strip():
             raise RuntimeError(f"Model returned no complete text (status={response.status})")
         usage = response.usage
+
         # Normalize provider-specific output into the same shape every agent sees.
         return LLMResponse(
             text=response.output_text,
