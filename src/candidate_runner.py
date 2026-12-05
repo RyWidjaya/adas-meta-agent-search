@@ -1,4 +1,10 @@
-"""Bounded execution and error capture for generated agent code.
+"""Result record for one candidate run."""
 
-The project author will design the execution boundary before implementation.
-"""
+from dataclasses import dataclass
+
+
+@dataclass(frozen=True)
+class CandidateResult:
+    response: str | None
+    error: str | None
+    timed_out: bool
