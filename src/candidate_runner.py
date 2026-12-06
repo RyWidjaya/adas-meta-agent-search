@@ -70,13 +70,16 @@ def _worker_main(code, task, child_connection: Connection):
     except Exception as exc:
         # sends the result to the parent (run_candidate)
         # this way we have 2 separate processes and if the child fails it does not influence the parent
-        child_connection.send(CandidateResult(None, f"{type(exc).__name__}: {exc}", False))
+        try:
+            child_connection.send(CandidateResult(None, f"{type(exc).__name__}: {exc}", False))
+        except (BrokenPipeError, EOFError, OSError):
+            pass  # The parent may have closed the pipe after a limit or timeout.
     finally:
         child_connection.close()
 
 
 # executes the child function, initialises the processes and returns the CandidateResult object
-def run_candidate(code, task, llm, timeout_seconds):
+def run_candidate(code, task, llm, timeout_seconds, max_llm_calls=8):
     """Start the worker, wait up to the timeout, and return its result.
 
     llm is the real client in the parent. It handles the child's model-call
@@ -91,16 +94,24 @@ def run_candidate(code, task, llm, timeout_seconds):
     except SyntaxError as exc:
         return CandidateResult(None, f"SyntaxError: {exc}", False)
 
+    # Must have at least 1 llm call as the maximum
+    if max_llm_calls <= 0:
+        raise ValueError("max_llm_calls must be at least 1")
+
     # The two-way pipe carries model-call requests, replies, and the final result.
     context = get_context("spawn")
     parent_connection, child_connection = context.Pipe(duplex=True) # establishes the pipe connection
 
     # creates the child process and prepares it
     process = context.Process(target=_worker_main, args=(code, task, child_connection))
+
     try:
         deadline = monotonic() + timeout_seconds
         process.start() # Launches the child process (runs the function as a separate process)
         child_connection.close()  # The parent does not send on the child's end.
+
+        counter = 0 # keep track of number of llm calls
+                    # safety limit against repeated API calls
 
         # A candidate may request several LLM calls before its final answer.
         # Keep receiving messages until it sends a CandidateResult or times out.
@@ -124,11 +135,20 @@ def run_candidate(code, task, llm, timeout_seconds):
             # and then send the real LLMResponse back to the child, then keep listening
 
             if isinstance(message, dict) and message.get("type") == "llm_request":
+
+                # check if the current number of calls performed is >= max_llm_calls so far
+                # prevents the number of api calls from exceeding the maximum allowed
+                if counter >= max_llm_calls:
+                    return CandidateResult(None, "model-call limit exceeded", False)
+
                 # makes the api call
                 model_response = llm.complete(system_prompt=message["system_prompt"],
                                              user_prompt=message["user_prompt"],
                                              temperature=message["temperature"],
                                              max_output_tokens=message["max_output_tokens"])
+
+                # increment the counter for each llm api call
+                counter += 1
 
                 # sends the response back to the child
                 parent_connection.send(model_response)
@@ -144,8 +164,25 @@ def run_candidate(code, task, llm, timeout_seconds):
         if process.pid is not None:
             process.join(timeout=0.2) # wait for the child to exit on its own
             if process.is_alive():
-                process.terminate() # ternubate uf stukk rybbubg
+                process.terminate() # stop a worker that did not exit
                 process.join(timeout=1.0)
             if process.is_alive():
-                process.kill() # if it still has not stopped kill() forces it to stop
+                process.kill() # if it still has not stopped, kill() forces it to stop
                 process.join()
+
+
+# Workflow recap for one candidate on one task:
+# 1. run_candidate starts _worker_main in a child process with code, task, and
+#    child_connection. The parent keeps parent_connection and the real LLM client.
+# 2. The child executes code with "llm" bound to _WorkerLLM(child_connection),
+#    then calls the candidate's forward(task).
+# 3. Each llm.complete(...) inside forward calls the child proxy. The method's
+#    arguments become a request dict, which child_connection sends to the parent.
+#    The child waits at recv() for the reply.
+# 4. The parent receives that dict, checks the call limit, and passes its values
+#    to the real client's complete(). In a live run, that client makes the API call.
+# 5. parent_connection sends the LLMResponse back. The child's recv() returns it
+#    to forward, which may make more calls before returning one final string.
+# 6. The child sends that final string in a CandidateResult. The parent returns
+#    the result; grading happens later, outside this runner.
+# A timeout or call limit makes the parent stop the child during cleanup.
