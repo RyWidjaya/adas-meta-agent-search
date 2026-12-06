@@ -66,6 +66,10 @@ class OpenAIClient:
     def complete(self, system_prompt: str, user_prompt: str, *, temperature: float = 0.0, max_output_tokens: int = 800,) -> LLMResponse:
         # Measure the whole request so evaluation can compare latency.
         started = perf_counter()
+        request_options = {}
+        if getattr(self, "reasoning_effort", None) is not None:
+            request_options["reasoning"] = {"effort": self.reasoning_effort}
+
         response = self._client.responses.create(
             model=self.model,
             instructions=system_prompt,
@@ -73,11 +77,14 @@ class OpenAIClient:
             temperature=temperature,
             max_output_tokens=max_output_tokens,
             store=False,
+            **request_options,
         )
 
         elapsed = perf_counter() - started
         if response.status != "completed" or not response.output_text.strip():
-            raise RuntimeError(f"Model returned no complete text (status={response.status})")
+            details = getattr(response, "incomplete_details", None)
+            reason = getattr(details, "reason", None)
+            raise RuntimeError(f"Model returned no complete text (status={response.status}, reason={reason})")
         usage = response.usage
 
         # Normalize provider-specific output into the same shape every agent sees.
@@ -93,21 +100,83 @@ class OpenAIClient:
 class GroqClient(OpenAIClient):
     """Use Groq's free tier through its OpenAI-compatible Responses API.
 
-    Only connection settings differ; the agents still call the same
-    ``complete`` method and the evaluator records the actual model ID.
+    Agents still call the same ``complete`` method. An optional reasoning
+    effort can control GPT-OSS output usage for live runs.
     """
 
-    def __init__(self, model: str | None = None):
+    def __init__(self, model: str | None = None, reasoning_effort: str | None = None):
+        if reasoning_effort not in (None, "low", "medium", "high"):
+            raise ValueError("Groq reasoning_effort must be low, medium, or high")
         load_dotenv(_ENV_FILE)
         api_key = os.getenv("GROQ_API_KEY")
         if not api_key:
             raise ValueError("Set GROQ_API_KEY in .env to use the Groq provider")
         self.model = model or os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
+        self.reasoning_effort = reasoning_effort
         self._client = OpenAI(
             api_key=api_key,
             base_url="https://api.groq.com/openai/v1",
             timeout=45.0,
             max_retries=2,
+        )
+
+
+class AnthropicClient:
+    """Adapt Anthropic's Messages API to the shared LLMClient interface.
+
+    Current Claude models do not accept sampling temperature. The shared
+    interface's default 0.0 means "no custom temperature" for this client;
+    a nonzero value is rejected so an experiment cannot silently change.
+    """
+
+    def __init__(self, model: str | None = None):
+        load_dotenv(_ENV_FILE)
+        api_key = os.getenv("ANTHROPIC_API_KEY")
+        if not api_key:
+            raise ValueError("Set ANTHROPIC_API_KEY in .env to use AnthropicClient")
+        self.model = model or os.getenv("ANTHROPIC_MODEL")
+        if not self.model:
+            raise ValueError("Set ANTHROPIC_MODEL in .env or pass model= to AnthropicClient")
+
+        try:
+            from anthropic import Anthropic
+        except ImportError as exc:
+            raise ImportError("Install the anthropic package to use AnthropicClient") from exc
+        self._client = Anthropic(api_key=api_key, timeout=45.0, max_retries=2)
+
+    def complete(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        *,
+        temperature: float = 0.0,
+        max_output_tokens: int = 800,
+    ) -> LLMResponse:
+        if temperature != 0.0:
+            raise ValueError("AnthropicClient cannot honor a nonzero temperature; adjust the agent workflow")
+
+        started = perf_counter()
+        message = self._client.messages.create(
+            model=self.model,
+            max_tokens=max_output_tokens,
+            system=system_prompt,
+            messages=[{"role": "user", "content": user_prompt}],
+        )
+        elapsed = perf_counter() - started
+
+        if message.stop_reason != "end_turn":
+            raise RuntimeError(f"Anthropic response did not finish normally (stop_reason={message.stop_reason})")
+        text = "".join(block.text for block in message.content if block.type == "text")
+        if not text.strip():
+            raise RuntimeError("Anthropic returned no text")
+
+        usage = message.usage
+        return LLMResponse(
+            text=text,
+            prompt_tokens=usage.input_tokens if usage else None,
+            completion_tokens=usage.output_tokens if usage else None,
+            latency_seconds=elapsed,
+            model=message.model,
         )
 
 
