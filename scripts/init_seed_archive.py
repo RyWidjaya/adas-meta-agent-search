@@ -1,8 +1,10 @@
 """Turn the three saved seed evaluations into starting archive records."""
 
 import json
+from inspect import getsource
 from pathlib import Path
 from src.archive import load_archive, save_archive
+from src.seeds import ChainOfThoughtAgent, SelfConsistencyAgent, SelfRefineAgent
 
 # One archive holds all designs; each baseline result is a separate input file.
 # Load existing records, or start with an empty list if the archive does not exist.
@@ -30,6 +32,11 @@ rationales = {
     ),
 }
 
+seed_classes = {
+    agent.__name__: agent
+    for agent in (ChainOfThoughtAgent, SelfConsistencyAgent, SelfRefineAgent)
+}
+
 for result_path in result_paths:
     # A baseline result file contains one JSON object (a Python dict).
     result = json.loads(result_path.read_text(encoding="utf-8"))
@@ -40,6 +47,7 @@ for result_path in result_paths:
         "generation": 0,
         "kind": "seed",
         "code_source": "src/seeds.py",
+        "code": getsource(seed_classes[result["agent"]]),
         "rationale": rationales[result["agent"]],
         "evaluations": [
             {
@@ -57,9 +65,13 @@ for result_path in result_paths:
         ],
     }
 
-    # Add the seed only if its ID is not already in the archive.
-    if not any(existing["id"] == record["id"] for existing in records):
+    # Preserve existing evaluations; backfill code for seeds created before
+    # the archive stored source snapshots.
+    existing = next((item for item in records if item["id"] == record["id"]), None)
+    if existing is None:
         records.append(record)
+    else:
+        existing.setdefault("code", record["code"])
 
 # Save the full updated list to the one archive file.
 save_archive(archive_path, records)
