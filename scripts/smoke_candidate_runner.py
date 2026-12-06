@@ -26,6 +26,22 @@ def main() -> None:
     assert len(client.calls) == 2
     print("Two LLM requests and final answer: passed")
 
+    # The third request must be refused before the mock client receives it.
+    limited_client = MockLLMClient(["first", "second", "third"])
+    limited_code = dedent("""
+            def forward(task):
+                for _ in range(3):
+                    llm.complete(system_prompt="Solve", user_prompt=task)
+                return "Final answer: 4"
+            """)
+    limited = run_candidate(
+        limited_code, "What is 2 + 2?", limited_client,
+        timeout_seconds=10, max_llm_calls=2,
+    )
+    assert limited.error == "model-call limit exceeded", limited
+    assert len(limited_client.calls) == 2
+    print("Model-call limit: passed")
+
     invalid = run_candidate("def forward(:", "task", MockLLMClient([]), 10)
     assert invalid.response is None and "SyntaxError" in invalid.error
     print("Invalid candidate code: passed")
