@@ -8,40 +8,10 @@ from typing import Any
 
 from openai import APIError
 
-from src.llm_client import LLMClient, LLMResponse
+from src.llm_client import LLMClient
+from src.recording_client import RecordingClient, sum_tokens
 
 from .grader import grade_gsm8k, predicted_number
-
-
-class RecordingClient:
-    """Forward model calls while keeping their usage records for evaluation."""
-
-    def __init__(self, inner: LLMClient):
-        self.inner = inner
-        self.responses: list[LLMResponse] = []
-
-    def complete(
-        self,
-        system_prompt: str,
-        user_prompt: str,
-        *,
-        temperature: float = 0.0,
-        max_output_tokens: int = 800,
-    ) -> LLMResponse:
-        response = self.inner.complete(
-            system_prompt=system_prompt,
-            user_prompt=user_prompt,
-            temperature=temperature,
-            max_output_tokens=max_output_tokens,
-        )
-        self.responses.append(response)
-        return response
-
-
-def _sum_tokens(calls: list[LLMResponse], field: str) -> int | None:
-    """Keep missing token reports distinct from a measured zero."""
-    values = [getattr(call, field) for call in calls]
-    return sum(values) if all(value is not None for value in values) else None
 
 
 def evaluate_agent(
@@ -85,8 +55,8 @@ def evaluate_agent(
             "correct": correct,
             "error": error,
             "llm_calls": len(calls),
-            "prompt_tokens": _sum_tokens(calls, "prompt_tokens"),
-            "completion_tokens": _sum_tokens(calls, "completion_tokens"),
+            "prompt_tokens": sum_tokens(calls, "prompt_tokens"),
+            "completion_tokens": sum_tokens(calls, "completion_tokens"),
             "latency_seconds": sum(call.latency_seconds for call in calls),
         })
 
@@ -99,8 +69,8 @@ def evaluate_agent(
         "accuracy": sum(item["correct"] for item in outcomes) / len(outcomes) if outcomes else None,
         "errors": sum(item["error"] is not None for item in outcomes),
         "llm_calls": sum(item["llm_calls"] for item in outcomes),
-        "prompt_tokens": _sum_tokens(recording_client.responses, "prompt_tokens"),
-        "completion_tokens": _sum_tokens(recording_client.responses, "completion_tokens"),
+        "prompt_tokens": sum_tokens(recording_client.responses, "prompt_tokens"),
+        "completion_tokens": sum_tokens(recording_client.responses, "completion_tokens"),
         "latency_seconds": sum(call.latency_seconds for call in recording_client.responses),
         "outcomes": outcomes,
     }
